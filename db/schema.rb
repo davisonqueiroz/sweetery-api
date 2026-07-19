@@ -10,9 +10,31 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_05_24_192336) do
+ActiveRecord::Schema[8.1].define(version: 2026_05_24_192724) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "disposal_reasons", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_disposal_reasons_on_name", unique: true
+  end
+
+  create_table "disposal_records", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "disposal_reason_id", null: false
+    t.decimal "estimated_value", precision: 8, scale: 2, null: false
+    t.bigint "measurement_unit_id", null: false
+    t.bigint "origin_id", null: false
+    t.string "origin_type", null: false
+    t.decimal "quantity", precision: 10, scale: 3, null: false
+    t.integer "record_type", default: 0, null: false
+    t.datetime "updated_at", null: false
+  end
 
   create_table "ingredient_categories", force: :cascade do |t|
     t.boolean "active", default: true, null: false
@@ -88,6 +110,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_24_192336) do
     t.check_constraint "reference_value > 0::numeric"
   end
 
+  create_table "reserved_ingredients", force: :cascade do |t|
+    t.datetime "canceled_at", precision: nil
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "destiny_id", null: false
+    t.string "destiny_type", null: false
+    t.datetime "expires_at", precision: nil, null: false
+    t.decimal "quantity", precision: 10, scale: 3, null: false
+    t.integer "status", default: 0, null: false
+    t.bigint "stock_item_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["destiny_type", "destiny_id"], name: "index_reserved_ingredients_on_destiny"
+    t.check_constraint "canceled_at IS NOT NULL OR status <> 2", name: "canceled_reserve_verification"
+  end
+
   create_table "role_permissions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "permission_id", null: false
@@ -104,6 +141,72 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_24_192336) do
     t.string "name", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_roles_on_name", unique: true
+  end
+
+  create_table "stock_batches", force: :cascade do |t|
+    t.string "batch_code", null: false
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.datetime "due_date", precision: nil, null: false
+    t.bigint "ingredient_product_id", null: false
+    t.datetime "manufactured_at", precision: nil, null: false
+    t.string "observation"
+    t.datetime "received_at", precision: nil, null: false
+    t.bigint "supplier_id"
+    t.decimal "unit_cost", precision: 10, scale: 2, null: false
+    t.datetime "updated_at", null: false
+    t.check_constraint "due_date > manufactured_at", name: "due_not_early_manufactured"
+    t.check_constraint "due_date > received_at", name: "due_not_early_received"
+  end
+
+  create_table "stock_items", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.decimal "current_quantity", precision: 10, scale: 3, null: false
+    t.decimal "initial_quantity", precision: 10, scale: 3, null: false
+    t.decimal "reserved_quantity", precision: 10, scale: 3, default: "0.0", null: false
+    t.integer "status", default: 0, null: false
+    t.bigint "stock_batch_id", null: false
+    t.bigint "stock_location_id", null: false
+    t.datetime "updated_at", null: false
+    t.check_constraint "reserved_quantity <= current_quantity", name: "reserved_not_greater_than_current"
+  end
+
+  create_table "stock_location_types", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_stock_location_types_on_name", unique: true
+  end
+
+  create_table "stock_locations", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.boolean "is_sellable", default: false, null: false
+    t.string "name", null: false
+    t.bigint "stock_location_type_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name", "stock_location_type_id"], name: "index_stock_locations_on_name_and_stock_location_type_id", unique: true
+  end
+
+  create_table "stock_movements", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.bigint "destiny_id", null: false
+    t.string "destiny_type", null: false
+    t.integer "movement_type", default: 0, null: false
+    t.string "observation"
+    t.decimal "previous_quantity", precision: 10, scale: 3, null: false
+    t.decimal "quantity", precision: 10, scale: 3, null: false
+    t.decimal "resulting_quantity", precision: 10, scale: 3, null: false
+    t.bigint "reversal_movement_id"
+    t.bigint "stock_item_id", null: false
+    t.bigint "stock_location_id", null: false
+    t.decimal "unit_cost", precision: 10, scale: 2, null: false
+    t.datetime "updated_at", null: false
+    t.index ["reversal_movement_id"], name: "index_stock_movements_on_reversal_movement_id"
+    t.check_constraint "reversal_movement_id IS NOT NULL OR movement_type <> 6", name: "revers_movement_check"
   end
 
   create_table "suppliers", force: :cascade do |t|
@@ -148,6 +251,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_24_192336) do
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
 
+  add_foreign_key "disposal_reasons", "users", column: "created_by_id"
+  add_foreign_key "disposal_records", "disposal_reasons"
+  add_foreign_key "disposal_records", "measurement_units"
+  add_foreign_key "disposal_records", "users", column: "created_by_id"
   add_foreign_key "ingredient_categories", "users", column: "created_by_id"
   add_foreign_key "ingredient_products", "ingredient_types"
   add_foreign_key "ingredient_products", "measurement_units", column: "package_measurement_unit_id"
@@ -159,9 +266,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_05_24_192336) do
   add_foreign_key "provide_ingredients", "ingredient_products"
   add_foreign_key "provide_ingredients", "suppliers"
   add_foreign_key "provide_ingredients", "users", column: "created_by_id"
+  add_foreign_key "reserved_ingredients", "stock_items"
+  add_foreign_key "reserved_ingredients", "users", column: "created_by_id"
   add_foreign_key "role_permissions", "permissions"
   add_foreign_key "role_permissions", "roles"
   add_foreign_key "roles", "users", column: "created_by_id"
+  add_foreign_key "stock_batches", "ingredient_products"
+  add_foreign_key "stock_batches", "suppliers"
+  add_foreign_key "stock_batches", "users", column: "created_by_id"
+  add_foreign_key "stock_items", "stock_batches"
+  add_foreign_key "stock_items", "stock_locations"
+  add_foreign_key "stock_location_types", "users", column: "created_by_id"
+  add_foreign_key "stock_locations", "stock_location_types"
+  add_foreign_key "stock_movements", "stock_items"
+  add_foreign_key "stock_movements", "stock_locations"
+  add_foreign_key "stock_movements", "stock_movements", column: "reversal_movement_id"
+  add_foreign_key "stock_movements", "users", column: "created_by_id"
   add_foreign_key "suppliers", "users", column: "created_by_id"
   add_foreign_key "user_roles", "roles"
   add_foreign_key "user_roles", "users"
